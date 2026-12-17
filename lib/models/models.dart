@@ -55,6 +55,11 @@ class Property {
   String status; // متاح | محجوز | مباع
   int rooms;
 
+  /// Base64-encoded photo data. Stored inline in the JSON because
+  /// persistence is shared_preferences and the web demo has no durable
+  /// file paths; base64 works the same on mobile and web.
+  List<String> photos;
+
   Property({
     required this.id,
     required this.title,
@@ -64,7 +69,8 @@ class Property {
     required this.location,
     required this.status,
     required this.rooms,
-  });
+    List<String>? photos,
+  }) : photos = List<String>.of(photos ?? const []);
 
   double get pricePerMeter => area <= 0 ? 0 : price / area;
 
@@ -77,6 +83,7 @@ class Property {
         'location': location,
         'status': status,
         'rooms': rooms,
+        'photos': photos,
       };
 
   factory Property.fromJson(Map<String, dynamic> j) => Property(
@@ -88,8 +95,19 @@ class Property {
         location: j['location'] as String,
         status: j['status'] as String,
         rooms: (j['rooms'] as num).toInt(),
+        // Data stored before photos existed has no 'photos' key.
+        photos:
+            ((j['photos'] as List?) ?? const []).whereType<String>().toList(),
       );
 }
+
+/// Maximum photos kept per property, so base64 data in local storage
+/// stays a sane size.
+const maxPropertyPhotos = 6;
+
+/// Whether another photo can still be added to a property that already
+/// has [currentCount] photos.
+bool canAddPropertyPhoto(int currentCount) => currentCount < maxPropertyPhotos;
 
 class FollowTask {
   final String id;
@@ -232,6 +250,66 @@ bool isValidPhone(String phone) {
   if (!RegExp(r'^\+?[0-9٠-٩ ]+$').hasMatch(value)) return false;
   final digitCount = value.replaceAll(RegExp(r'[^0-9٠-٩]'), '').length;
   return digitCount >= 7 && digitCount <= 15;
+}
+
+/// Normalizes a phone number to international digits without a leading
+/// `+` (e.g. `201001234567`), or null when the number is clearly invalid.
+///
+/// Accepts Egyptian local mobile format (`01xxxxxxxxx`), the same number
+/// written internationally (`+20…`, `20…`, `0020…`), Egyptian landlines
+/// (`02…`), separators (spaces, dashes, parentheses, dots), Arabic-Indic
+/// digits, and non-Egyptian numbers written with a country code.
+String? normalizePhone(String phone) {
+  const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+  var value = phone.trim().replaceAllMapped(
+        RegExp(r'[٠-٩]'),
+        (m) => '${arabicIndic.indexOf(m[0]!)}',
+      );
+  if (!RegExp(r'^\+?[0-9\s\-\(\)\.]+$').hasMatch(value)) return null;
+  final hasPlus = value.startsWith('+');
+  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return null;
+
+  final String international;
+  if (hasPlus) {
+    international = digits;
+  } else if (digits.startsWith('00')) {
+    international = digits.substring(2);
+  } else if (digits.startsWith('01')) {
+    // Egyptian mobile in local format: 01 + 9 digits.
+    if (digits.length != 11) return null;
+    international = '20${digits.substring(1)}';
+  } else if (digits.startsWith('0')) {
+    // Egyptian landline in local format: 0 + area code + number.
+    if (digits.length != 10) return null;
+    international = '20${digits.substring(1)}';
+  } else if (digits.startsWith('20') && digits.length == 12) {
+    international = digits;
+  } else if (digits.startsWith('1') && digits.length == 10) {
+    // Egyptian mobile written without the leading 0.
+    international = '20$digits';
+  } else if (digits.length >= 11 && digits.length <= 15) {
+    // Already international, just missing the +.
+    international = digits;
+  } else {
+    return null;
+  }
+  if (international.length < 8 || international.length > 15) return null;
+  return international;
+}
+
+/// WhatsApp chat link for [phone], or null when it can't be normalized.
+Uri? whatsAppUri(String phone) {
+  final normalized = normalizePhone(phone);
+  if (normalized == null) return null;
+  return Uri.parse('https://wa.me/$normalized');
+}
+
+/// Dialer link for [phone], or null when it can't be normalized.
+Uri? callUri(String phone) {
+  final normalized = normalizePhone(phone);
+  if (normalized == null) return null;
+  return Uri.parse('tel:+$normalized');
 }
 
 /// Arabic validation message for the client form, or null when valid.

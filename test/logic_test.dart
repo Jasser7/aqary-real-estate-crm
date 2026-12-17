@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:aqary_real_estate_crm/main.dart';
 import 'package:aqary_real_estate_crm/models/models.dart';
+import 'package:aqary_real_estate_crm/screens/clients_screen.dart';
+import 'package:aqary_real_estate_crm/screens/properties_screen.dart';
 import 'package:aqary_real_estate_crm/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,6 +229,36 @@ void main() {
     expect(validatePropertyInput(title: 'شقة', area: 100, price: 1000), isNull);
   });
 
+  test('phone normalization converts Egyptian local to international', () {
+    expect(normalizePhone('01001234567'), '201001234567');
+    expect(normalizePhone('+20 100 123 4567'), '201001234567');
+    expect(normalizePhone('00201001234567'), '201001234567');
+    expect(normalizePhone('201001234567'), '201001234567');
+    expect(normalizePhone('0100-123-4567'), '201001234567');
+    expect(normalizePhone('(0100) 123 4567'), '201001234567');
+    expect(normalizePhone('٠١٠٠١٢٣٤٥٦٧'), '201001234567');
+  });
+
+  test('phone normalization preserves non-Egyptian country codes', () {
+    expect(normalizePhone('+1 415 555 0132'), '14155550132');
+    expect(normalizePhone('+966 55 123 4567'), '966551234567');
+  });
+
+  test('phone normalization rejects clearly invalid numbers', () {
+    expect(normalizePhone('0123'), isNull);
+    expect(normalizePhone('0100123456'), isNull); // mobile missing a digit
+    expect(normalizePhone(''), isNull);
+    expect(normalizePhone('اتصل بيا'), isNull);
+    expect(normalizePhone('+20 100'), isNull);
+  });
+
+  test('whatsapp and call uris use the normalized number', () {
+    expect(whatsAppUri('01001234567').toString(), 'https://wa.me/201001234567');
+    expect(callUri('01001234567').toString(), 'tel:+201001234567');
+    expect(whatsAppUri('0123'), isNull);
+    expect(callUri('0123'), isNull);
+  });
+
   test('profile validation requires name and city, phone optional', () {
     expect(validateProfileInput(name: '', city: 'القاهرة'), isNotNull);
     expect(validateProfileInput(name: 'مكتب النور', city: ' '), isNotNull);
@@ -354,5 +386,146 @@ void main() {
 
     expect(state.needsSetup, isTrue);
     expect(find.text('اكتب اسم المكتب أو اسمك كوسيط الأول.'), findsOneWidget);
+  });
+
+  testWidgets('client card shows call and whatsapp actions', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final state = AppState();
+    await state.load();
+    state.addClient(Client(
+      id: '',
+      name: 'أحمد محمود',
+      phone: '0123',
+      type: 'مشتري',
+      budget: 4500000,
+      interest: 'شقة في التجمع',
+      stage: 'معاينة',
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: ClientsScreen(state: state),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.call), findsOneWidget);
+    expect(find.byIcon(Icons.chat), findsOneWidget);
+    expect(find.byTooltip('اتصال'), findsOneWidget);
+    expect(find.byTooltip('واتساب'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Invalid number: Arabic SnackBar instead of launching or crashing.
+    await tester.tap(find.byIcon(Icons.chat));
+    await tester.pumpAndSettle();
+    expect(find.text('رقم الموبايل ده مش مظبوط، عدّله الأول من كارت العميل.'),
+        findsOneWidget);
+  });
+  // 1x1 transparent PNG, used as stand-in photo data.
+  const tinyPng =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+  Property sampleProperty({List<String>? photos}) => Property(
+        id: 'p1',
+        title: 'شقة في التجمع',
+        type: 'شقة',
+        area: 120,
+        price: 4500000,
+        location: 'التجمع الخامس',
+        status: 'متاح',
+        rooms: 3,
+        photos: photos,
+      );
+
+  test('property JSON round-trip keeps photos, defaults to empty', () {
+    final withPhotos = sampleProperty(photos: [tinyPng, tinyPng]);
+    final restored = Property.fromJson(withPhotos.toJson());
+    expect(restored.photos, [tinyPng, tinyPng]);
+
+    final withoutPhotos = sampleProperty();
+    expect(withoutPhotos.photos, isEmpty);
+    expect(Property.fromJson(withoutPhotos.toJson()).photos, isEmpty);
+  });
+
+  test('legacy property JSON without photos loads with empty list', () {
+    final legacy = sampleProperty().toJson()..remove('photos');
+    final restored = Property.fromJson(legacy);
+    expect(restored.photos, isEmpty);
+    expect(restored.title, 'شقة في التجمع');
+  });
+
+  test('photo cap allows up to maxPropertyPhotos', () {
+    expect(canAddPropertyPhoto(0), isTrue);
+    expect(canAddPropertyPhoto(maxPropertyPhotos - 1), isTrue);
+    expect(canAddPropertyPhoto(maxPropertyPhotos), isFalse);
+    expect(canAddPropertyPhoto(maxPropertyPhotos + 1), isFalse);
+  });
+
+  testWidgets('property card shows photo thumbnail and opens viewer',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final state = AppState();
+    await state.load();
+    state.addProperty(sampleProperty(photos: [tinyPng, tinyPng]));
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: PropertiesScreen(state: state),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // count badge
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byType(Image));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Edit form shows the photo strip with the current count.
+    await tester.tap(find.text('شقة في التجمع'));
+    await tester.pumpAndSettle();
+    expect(find.text('صور العقار (اختياري)'), findsOneWidget);
+    expect(find.text('2 / $maxPropertyPhotos'), findsOneWidget);
+    expect(find.text('ضيف صورة'), findsOneWidget);
+  });
+
+  testWidgets('photo cap shows Arabic message instead of picking',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final state = AppState();
+    await state.load();
+    state.addProperty(
+        sampleProperty(photos: List.filled(maxPropertyPhotos, tinyPng)));
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: PropertiesScreen(state: state),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شقة في التجمع'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('ضيف صورة'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ضيف صورة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('وصلت للحد الأقصى: $maxPropertyPhotos صور لكل عقار.'),
+        findsOneWidget);
   });
 }

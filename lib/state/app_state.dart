@@ -143,7 +143,8 @@ class AppState extends ChangeNotifier {
             price: p.price,
             location: p.location,
             status: p.status,
-            rooms: p.rooms));
+            rooms: p.rooms,
+            photos: p.photos));
     _changed();
   }
 

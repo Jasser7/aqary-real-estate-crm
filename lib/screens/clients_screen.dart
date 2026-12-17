@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -84,9 +85,40 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                 : Icons.sell),
                           ),
                           title: Text(c.name),
-                          subtitle: Text(
-                              '${c.type} · ${c.phone}\n${c.interest}\nالميزانية: ${formatMoney(c.budget)} جنيه'),
-                          isThreeLine: true,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${c.type} · ${c.phone}\n${c.interest}\n'
+                                  'الميزانية: ${formatMoney(c.budget)} جنيه'),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: 'اتصال',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => _launchPhoneAction(
+                                      context,
+                                      uri: callUri(c.phone),
+                                      failureMessage:
+                                          'مش قادر أفتح تطبيق الاتصال على الجهاز ده.',
+                                    ),
+                                    icon: const Icon(Icons.call),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'واتساب',
+                                    visualDensity: VisualDensity.compact,
+                                    color: const Color(0xFF128C7E),
+                                    onPressed: () => _launchPhoneAction(
+                                      context,
+                                      uri: whatsAppUri(c.phone),
+                                      failureMessage:
+                                          'مش قادر أفتح واتساب، اتأكد إنه متثبت على الجهاز.',
+                                    ),
+                                    icon: const Icon(Icons.chat),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                           trailing: Chip(label: Text(c.stage)),
                           onTap: () => showClientForm(context, widget.state, c),
                         ),
@@ -102,6 +134,31 @@ class _ClientsScreenState extends State<ClientsScreen> {
         label: const Text('عميل جديد'),
       ),
     );
+  }
+}
+
+/// Opens the dialer or WhatsApp for a client, showing an Arabic SnackBar
+/// instead of crashing when the number is invalid or launching fails.
+Future<void> _launchPhoneAction(
+  BuildContext context, {
+  required Uri? uri,
+  required String failureMessage,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (uri == null) {
+    messenger.showSnackBar(const SnackBar(
+        content:
+            Text('رقم الموبايل ده مش مظبوط، عدّله الأول من كارت العميل.')));
+    return;
+  }
+  var launched = false;
+  try {
+    launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    launched = false;
+  }
+  if (!launched) {
+    messenger.showSnackBar(SnackBar(content: Text(failureMessage)));
   }
 }
 

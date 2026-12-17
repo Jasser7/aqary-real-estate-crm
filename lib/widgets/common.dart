@@ -54,6 +54,46 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// Inline Arabic validation message shown inside a form sheet.
+class FormErrorText extends StatelessWidget {
+  final String? message;
+  const FormErrorText({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        message!,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    );
+  }
+}
+
+/// Explains why a client/property with linked deals cannot be deleted yet.
+Future<void> showDeleteBlockedByDeals(
+    BuildContext context, String name, int dealCount) async {
+  final dealsLabel = switch (dealCount) {
+    1 => 'صفقة واحدة مرتبطة',
+    2 => 'صفقتين مرتبطتين',
+    _ => '$dealCount صفقات مرتبطة',
+  };
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('مش هينفع الحذف دلوقتي'),
+      content: Text(
+          '«$name» مربوط بـ$dealsLabel، فمش هينفع يتحذف عشان الصفقات ما تفضلش من غير صاحب وتتحسب في إجمالي العمولات. احذف الصفقات المرتبطة الأول، وبعدين جرّب تاني.'),
+      actions: [
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+      ],
+    ),
+  );
+}
+
 Future<bool> confirmDelete(BuildContext context, String name) async {
   final result = await showDialog<bool>(
     context: context,

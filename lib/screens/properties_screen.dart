@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -91,7 +94,14 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: ListTile(
-                          leading: CircleAvatar(child: Icon(iconFor(p.type))),
+                          leading: p.photos.isEmpty
+                              ? CircleAvatar(child: Icon(iconFor(p.type)))
+                              : _PropertyThumb(
+                                  photo: p.photos.first,
+                                  count: p.photos.length,
+                                  onTap: () => showPropertyPhotos(
+                                      context, p.title, p.photos),
+                                ),
                           title: Text(p.title),
                           subtitle: Text('${p.location}\n${p.area.round()} م²'
                               '${p.rooms > 0 ? ' · ${p.rooms} غرف' : ''}'
@@ -128,6 +138,7 @@ Future<void> showPropertyForm(
   final rooms = TextEditingController(text: existing?.rooms.toString() ?? '0');
   var type = existing?.type ?? 'شقة';
   var status = existing?.status ?? 'متاح';
+  final photos = List<String>.of(existing?.photos ?? const []);
   String? error;
 
   await showModalBottomSheet<void>(
@@ -203,6 +214,38 @@ Future<void> showPropertyForm(
                       keyboardType: TextInputType.number,
                       decoration:
                           const InputDecoration(labelText: 'السعر (جنيه)')),
+                  const SizedBox(height: 16),
+                  _PhotoStrip(
+                    photos: photos,
+                    onAdd: () async {
+                      if (!canAddPropertyPhoto(photos.length)) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                            content: Text(
+                                'وصلت للحد الأقصى: $maxPropertyPhotos صور لكل عقار.')));
+                        return;
+                      }
+                      try {
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          maxWidth: 1200,
+                          imageQuality: 80,
+                        );
+                        if (picked == null) return; // User cancelled.
+                        final bytes = await picked.readAsBytes();
+                        if (!ctx.mounted) return;
+                        setSheetState(() => photos.add(base64Encode(bytes)));
+                      } catch (_) {
+                        if (!ctx.mounted) return;
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                            content:
+                                Text('معرفناش نفتح معرض الصور، جرّب تاني.')));
+                      }
+                    },
+                    onRemove: (i) => setSheetState(() => photos.removeAt(i)),
+                    onTapPhoto: (i) => showPropertyPhotos(
+                        ctx, title.text.trim(), photos,
+                        initialIndex: i),
+                  ),
                   const SizedBox(height: 20),
                   FormErrorText(message: error),
                   FilledButton(
@@ -227,6 +270,7 @@ Future<void> showPropertyForm(
                         location: location.text.trim(),
                         status: status,
                         rooms: int.tryParse(rooms.text.trim()) ?? 0,
+                        photos: photos,
                       );
                       if (existing == null) {
                         state.addProperty(property);
@@ -263,4 +307,263 @@ Future<void> showPropertyForm(
       );
     },
   );
+}
+
+/// Decodes a base64 photo, falling back to a placeholder icon when the
+/// stored data is missing or corrupted.
+Widget _photoImage(String photo, {BoxFit fit = BoxFit.cover}) {
+  try {
+    return Image.memory(
+      base64Decode(photo),
+      fit: fit,
+      errorBuilder: (_, __, ___) => const _PhotoPlaceholder(),
+    );
+  } catch (_) {
+    return const _PhotoPlaceholder();
+  }
+}
+
+class _PhotoPlaceholder extends StatelessWidget {
+  const _PhotoPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      color: scheme.surfaceContainerHighest,
+      alignment: Alignment.center,
+      child: Icon(Icons.broken_image_outlined, color: scheme.outline),
+    );
+  }
+}
+
+/// First-photo thumbnail on the property card, with a count badge when
+/// the property has more than one photo.
+class _PropertyThumb extends StatelessWidget {
+  final String photo;
+  final int count;
+  final VoidCallback onTap;
+  const _PropertyThumb(
+      {required this.photo, required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 56,
+          height: 56,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _photoImage(photo),
+              if (count > 1)
+                PositionedDirectional(
+                  bottom: 2,
+                  end: 2,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text('$count',
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 11)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontal photo strip inside the property form: thumbnails with a
+/// remove button each, plus an add-photo tile.
+class _PhotoStrip extends StatelessWidget {
+  final List<String> photos;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+  final ValueChanged<int> onTapPhoto;
+  const _PhotoStrip({
+    required this.photos,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onTapPhoto,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('صور العقار (اختياري)',
+                  style: theme.textTheme.titleSmall,
+                  overflow: TextOverflow.ellipsis),
+            ),
+            Text('${photos.length} / $maxPropertyPhotos',
+                style: theme.textTheme.bodySmall),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 76,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (var i = 0; i < photos.length; i++)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Stack(
+                    children: [
+                      GestureDetector(
+                        onTap: () => onTapPhoto(i),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                              width: 72,
+                              height: 72,
+                              child: _photoImage(photos[i])),
+                        ),
+                      ),
+                      PositionedDirectional(
+                        top: 2,
+                        end: 2,
+                        child: Material(
+                          color: Colors.black54,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => onRemove(i),
+                            child: const Padding(
+                              padding: EdgeInsets.all(3),
+                              child: Icon(Icons.close,
+                                  size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              InkWell(
+                onTap: onAdd,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: theme.colorScheme.outline),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined,
+                          color: theme.colorScheme.primary),
+                      const SizedBox(height: 4),
+                      Text('ضيف صورة', style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text('الحد الأقصى $maxPropertyPhotos صور، وبتتحفظ على الجهاز بس.',
+            style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+/// Full-screen swipeable viewer for a property's photos.
+Future<void> showPropertyPhotos(
+  BuildContext context,
+  String title,
+  List<String> photos, {
+  int initialIndex = 0,
+}) {
+  if (photos.isEmpty) return Future.value();
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _PhotoViewerPage(
+          title: title, photos: photos, initialIndex: initialIndex),
+    ),
+  );
+}
+
+class _PhotoViewerPage extends StatefulWidget {
+  final String title;
+  final List<String> photos;
+  final int initialIndex;
+  const _PhotoViewerPage(
+      {required this.title, required this.photos, required this.initialIndex});
+
+  @override
+  State<_PhotoViewerPage> createState() => _PhotoViewerPageState();
+}
+
+class _PhotoViewerPageState extends State<_PhotoViewerPage> {
+  late final PageController _controller =
+      PageController(initialPage: widget.initialIndex);
+  late int _page = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(widget.title.isEmpty ? 'صور العقار' : widget.title),
+      ),
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.photos.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) => Center(
+              child: _photoImage(widget.photos[i], fit: BoxFit.contain),
+            ),
+          ),
+          if (widget.photos.length > 1)
+            Positioned(
+              bottom: 20,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text('${_page + 1} / ${widget.photos.length}',
+                      style: const TextStyle(color: Colors.white)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
