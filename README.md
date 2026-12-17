@@ -15,7 +15,7 @@ An Arabic-first (RTL) real-estate CRM for brokers in Egypt: manage buyer/seller 
 - **صفقات وعمولات**: تسجيل الصفقة بقيمتها ونسبة العمولة، مع حساب مبلغ العمولة تلقائيًا وربطها بالعميل والعقار بالـ id.
 - **لوحة إحصائيات**: العملاء حسب المرحلة، العقارات حسب الحالة، قيمة العقارات المتاحة، ميزانيات المشترين النشطين، وإجمالي العمولات وعدد الصفقات.
 - **بحث وفلترة** في العملاء والعقارات بالاسم والمنطقة والنوع والمرحلة.
-- **بيانات تجريبية مصرية** جاهزة (التجمع الخامس، الشيخ زايد، مدينة نصر...) عشان تجرب التطبيق على طول.
+- **إعداد أول تشغيل**: شاشات مثال قصيرة موسومة «مثال للتوضيح» بتوريك شكل التطبيق وأرقامه، وبعدها نموذج إعداد (اسم المكتب أو الوسيط، المدينة أو منطقة العمل، رقم موبايل اختياري) — وبعدين التطبيق بيبدأ **من الصفر** ببياناتك انت بس، من غير أي بيانات جاهزة. بيانات المثال للعرض فقط ومش بتتسجل أبدًا، وتقدر تعدّل بيانات مكتبك بعد كده من الإعدادات.
 - **واجهة عربية كاملة RTL** بتصميم Material 3، مع **وضع ليلي** بيتحفظ على الجهاز.
 - **حفظ محلي** بـ `shared_preferences` (JSON) — البيانات بتفضل موجودة بعد قفل التطبيق، والتطبيق بيشتغل أوفلاين بالكامل من غير أي صور خارجية.
 
@@ -55,10 +55,9 @@ flutter test
 ```
 lib/
   main.dart
-  models/models.dart      # Client, Property, FollowTask, Deal + stats helpers
-  data/seed.dart          # Egyptian seed data
+  models/models.dart      # BrokerProfile, Client, Property, FollowTask, Deal + stats helpers
   state/app_state.dart    # ChangeNotifier + shared_preferences JSON
-  screens/                # dashboard, clients, properties, tasks, deals
+  screens/                # setup (example + profile form), dashboard, clients, properties, tasks, deals
   widgets/common.dart
   theme/app_theme.dart    # navy / gold
 test/logic_test.dart

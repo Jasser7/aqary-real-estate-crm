@@ -14,7 +14,9 @@ class DealsScreen extends StatelessWidget {
     return Scaffold(
       body: sorted.isEmpty
           ? const EmptyState(
-              icon: Icons.receipt_long, message: 'مفيش صفقات متسجلة لسه')
+              icon: Icons.receipt_long,
+              message:
+                  'لسه مفيش صفقات متسجلة، أول صفقة تقفل سجلها من زرار الإضافة تحت')
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: sorted.length,

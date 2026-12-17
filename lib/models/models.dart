@@ -192,6 +192,70 @@ class Deal {
       );
 }
 
+/// The broker/office profile collected on first launch. Its presence is
+/// what marks setup as done; without it the app shows the setup screen.
+class BrokerProfile {
+  String name; // office or broker name
+  String city; // city / work area
+  String phone; // optional
+
+  BrokerProfile({required this.name, required this.city, this.phone = ''});
+
+  Map<String, dynamic> toJson() => {'name': name, 'city': city, 'phone': phone};
+
+  factory BrokerProfile.fromJson(Map<String, dynamic> j) => BrokerProfile(
+        name: (j['name'] as String?) ?? '',
+        city: (j['city'] as String?) ?? '',
+        phone: (j['phone'] as String?) ?? '',
+      );
+}
+
+/// Arabic validation message for the setup/profile form, or null when
+/// valid. Phone is optional, but must look like a phone when provided.
+String? validateProfileInput({
+  required String name,
+  required String city,
+  String phone = '',
+}) {
+  if (name.trim().isEmpty) return 'اكتب اسم المكتب أو اسمك كوسيط الأول.';
+  if (city.trim().isEmpty) return 'اكتب المدينة أو منطقة الشغل.';
+  if (phone.trim().isNotEmpty && !isValidPhone(phone)) {
+    return 'رقم الموبايل مش مظبوط، اكتبه بالأرقام بس وممكن تبدأه بـ +، أو سيبه فاضي.';
+  }
+  return null;
+}
+
+/// Basic phone sanity check: digits (Latin or Arabic-Indic) and spaces,
+/// with an optional leading +, and 7–15 digits overall.
+bool isValidPhone(String phone) {
+  final value = phone.trim();
+  if (!RegExp(r'^\+?[0-9٠-٩ ]+$').hasMatch(value)) return false;
+  final digitCount = value.replaceAll(RegExp(r'[^0-9٠-٩]'), '').length;
+  return digitCount >= 7 && digitCount <= 15;
+}
+
+/// Arabic validation message for the client form, or null when valid.
+String? validateClientInput({required String name, required String phone}) {
+  if (name.trim().isEmpty) return 'اكتب اسم العميل الأول.';
+  if (phone.trim().isEmpty) return 'اكتب رقم موبايل العميل.';
+  if (!isValidPhone(phone)) {
+    return 'رقم الموبايل مش مظبوط، اكتبه بالأرقام بس وممكن تبدأه بـ +.';
+  }
+  return null;
+}
+
+/// Arabic validation message for the property form, or null when valid.
+String? validatePropertyInput({
+  required String title,
+  required double area,
+  required double price,
+}) {
+  if (title.trim().isEmpty) return 'اكتب عنوان العقار الأول.';
+  if (area <= 0) return 'اكتب مساحة أكبر من صفر.';
+  if (price <= 0) return 'اكتب سعر أكبر من صفر.';
+  return null;
+}
+
 const clientStages = ['جديد', 'تواصل', 'معاينة', 'تفاوض', 'تم الإغلاق'];
 const propertyStatuses = ['متاح', 'محجوز', 'مباع'];
 const propertyTypes = ['شقة', 'فيلا', 'أرض', 'محل', 'دوبلكس'];

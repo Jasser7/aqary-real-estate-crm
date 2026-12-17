@@ -5,6 +5,7 @@ import 'screens/clients_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/deals_screen.dart';
 import 'screens/properties_screen.dart';
+import 'screens/setup_screen.dart';
 import 'screens/tasks_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
@@ -38,7 +39,9 @@ class AqaryApp extends StatelessWidget {
           theme: buildTheme(false),
           darkTheme: buildTheme(true),
           themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
-          home: HomeShell(state: state),
+          home: state.needsSetup
+              ? SetupScreen(state: state)
+              : HomeShell(state: state),
         );
       },
     );
@@ -81,6 +84,14 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: state.darkMode ? 'الوضع النهاري' : 'الوضع الليلي',
             icon: Icon(state.darkMode ? Icons.light_mode : Icons.dark_mode),
             onPressed: () => state.toggleDark(!state.darkMode),
+          ),
+          IconButton(
+            tooltip: 'الإعدادات',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => SettingsScreen(state: state)),
+            ),
           ),
         ],
       ),

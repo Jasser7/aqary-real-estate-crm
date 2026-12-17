@@ -17,7 +17,9 @@ class TasksScreen extends StatelessWidget {
     return Scaffold(
       body: sorted.isEmpty
           ? const EmptyState(
-              icon: Icons.event_available, message: 'مفيش متابعات أو معاينات')
+              icon: Icons.event_available,
+              message:
+                  'لسه مفيش متابعات أو معاينات، ضيف أول واحدة من زرار الإضافة تحت')
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: sorted.length,

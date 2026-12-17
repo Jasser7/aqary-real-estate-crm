@@ -16,12 +16,40 @@ class DashboardScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (state.profile != null) ...[
+          Text(state.profile!.name,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            state.profile!.phone.isEmpty
+                ? state.profile!.city
+                : '${state.profile!.city} · ${state.profile!.phone}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+        ],
         Text('نظرة عامة على الشغل',
             style: Theme.of(context)
                 .textTheme
                 .headlineSmall
                 ?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
+        if (state.clients.isEmpty &&
+            state.properties.isEmpty &&
+            state.tasks.isEmpty &&
+            state.deals.isEmpty) ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.rocket_launch_outlined),
+              title: const Text('لسه بنبدأ من الصفر'),
+              subtitle: const Text(
+                  'ضيف أول عميل من تبويب العملاء وأول عقار من تبويب العقارات، والإحصائيات هتتحدث لوحدها.'),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,

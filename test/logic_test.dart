@@ -1,7 +1,18 @@
+import 'dart:convert';
+
+import 'package:aqary_real_estate_crm/main.dart';
 import 'package:aqary_real_estate_crm/models/models.dart';
+import 'package:aqary_real_estate_crm/state/app_state.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   test('client JSON round-trip keeps every field', () {
     final client = Client(
       id: 'c1',
@@ -128,5 +139,220 @@ void main() {
     expect(restored.commissionRate, deal.commissionRate);
     expect(restored.date, deal.date);
     expect(restored.commissionAmount, 360000);
+  });
+
+  AppState stateWithClientAndProperty() {
+    final state = AppState();
+    state.clients = [
+      Client(
+        id: 'c1',
+        name: 'أحمد محمود',
+        phone: '01001234567',
+        type: 'مشتري',
+        budget: 4500000,
+        interest: 'شقة في التجمع',
+        stage: 'تفاوض',
+      ),
+    ];
+    state.properties = [
+      Property(
+        id: 'p1',
+        title: 'شقة التجمع الخامس',
+        type: 'شقة',
+        area: 150,
+        price: 4500000,
+        location: 'التجمع الخامس',
+        status: 'متاح',
+        rooms: 3,
+      ),
+    ];
+    return state;
+  }
+
+  Deal sampleDeal() => Deal(
+        id: '',
+        clientId: 'c1',
+        propertyId: 'p1',
+        value: 4500000,
+        commissionRate: 2.5,
+        date: DateTime(2026, 1, 15),
+      );
+
+  test('saving a deal marks property sold and client closed', () {
+    final state = stateWithClientAndProperty();
+
+    state.addDeal(sampleDeal());
+
+    expect(state.deals, hasLength(1));
+    expect(state.properties.single.status, 'مباع');
+    expect(state.clients.single.stage, 'تم الإغلاق');
+    expect(state.totalCommission, 112500);
+  });
+
+  test('client and property with deals cannot be deleted', () {
+    final state = stateWithClientAndProperty();
+    state.addDeal(sampleDeal());
+
+    expect(state.dealCountForClient('c1'), 1);
+    expect(state.dealCountForProperty('p1'), 1);
+    expect(state.deleteClient('c1'), isFalse);
+    expect(state.deleteProperty('p1'), isFalse);
+    expect(state.clients, hasLength(1));
+    expect(state.properties, hasLength(1));
+    expect(state.totalCommission, 112500);
+
+    state.deleteDeal(state.deals.single.id);
+    expect(state.deleteClient('c1'), isTrue);
+    expect(state.deleteProperty('p1'), isTrue);
+    expect(state.clients, isEmpty);
+    expect(state.properties, isEmpty);
+  });
+
+  test('client validation requires name and sane phone', () {
+    expect(validateClientInput(name: '', phone: '01001234567'), isNotNull);
+    expect(validateClientInput(name: 'أحمد', phone: ''), isNotNull);
+    expect(validateClientInput(name: 'أحمد', phone: '123'), isNotNull);
+    expect(validateClientInput(name: 'أحمد', phone: '0100abc4567'), isNotNull);
+    expect(validateClientInput(name: 'أحمد', phone: '0100 123 4567'), isNull);
+    expect(
+        validateClientInput(name: 'أحمد', phone: '+20 100 123 4567'), isNull);
+  });
+
+  test('property validation requires title, positive area and price', () {
+    expect(validatePropertyInput(title: '', area: 100, price: 1000), isNotNull);
+    expect(
+        validatePropertyInput(title: 'شقة', area: 0, price: 1000), isNotNull);
+    expect(
+        validatePropertyInput(title: 'شقة', area: 100, price: -1), isNotNull);
+    expect(validatePropertyInput(title: 'شقة', area: 100, price: 1000), isNull);
+  });
+
+  test('profile validation requires name and city, phone optional', () {
+    expect(validateProfileInput(name: '', city: 'القاهرة'), isNotNull);
+    expect(validateProfileInput(name: 'مكتب النور', city: ' '), isNotNull);
+    expect(validateProfileInput(name: 'مكتب النور', city: 'القاهرة'), isNull);
+    expect(
+        validateProfileInput(
+            name: 'مكتب النور', city: 'القاهرة', phone: '0100 123 4567'),
+        isNull);
+    expect(
+        validateProfileInput(name: 'مكتب النور', city: 'القاهرة', phone: '123'),
+        isNotNull);
+  });
+
+  test('fresh install needs setup and starts completely empty', () async {
+    final state = AppState();
+    await state.load();
+
+    expect(state.needsSetup, isTrue);
+    expect(state.profile, isNull);
+    expect(state.clients, isEmpty);
+    expect(state.properties, isEmpty);
+    expect(state.tasks, isEmpty);
+    expect(state.deals, isEmpty);
+    expect(state.availableValue, 0);
+    expect(state.buyerBudgets, 0);
+    expect(state.totalCommission, 0);
+  });
+
+  test('saving the profile persists and skips setup on reload', () async {
+    final state = AppState();
+    await state.load();
+    state.saveProfile(BrokerProfile(
+        name: ' مكتب النور ', city: ' التجمع الخامس ', phone: '01001234567'));
+    // _save is fire-and-forget; give it a turn to land.
+    await Future<void>.delayed(Duration.zero);
+
+    final reloaded = AppState();
+    await reloaded.load();
+    expect(reloaded.needsSetup, isFalse);
+    expect(reloaded.profile?.name, 'مكتب النور');
+    expect(reloaded.profile?.city, 'التجمع الخامس');
+    expect(reloaded.profile?.phone, '01001234567');
+    expect(reloaded.clients, isEmpty);
+  });
+
+  test('existing data without a profile is kept, setup shown once', () async {
+    SharedPreferences.setMockInitialValues({
+      'aqary_data_v1': jsonEncode({
+        'clients': [
+          Client(
+            id: 'c1',
+            name: 'أحمد محمود',
+            phone: '01001234567',
+            type: 'مشتري',
+            budget: 4500000,
+            interest: 'شقة في التجمع',
+            stage: 'معاينة',
+          ).toJson(),
+        ],
+        'properties': [],
+        'tasks': [],
+        'deals': [],
+        'darkMode': true,
+      }),
+    });
+
+    final state = AppState();
+    await state.load();
+    expect(state.needsSetup, isTrue);
+    expect(state.clients, hasLength(1));
+    expect(state.darkMode, isTrue);
+
+    state.saveProfile(BrokerProfile(name: 'مكتب النور', city: 'القاهرة'));
+    await Future<void>.delayed(Duration.zero);
+
+    final reloaded = AppState();
+    await reloaded.load();
+    expect(reloaded.needsSetup, isFalse);
+    expect(reloaded.clients, hasLength(1));
+    expect(reloaded.clients.single.name, 'أحمد محمود');
+  });
+
+  testWidgets('first launch shows labeled example, then setup, then empty app',
+      (tester) async {
+    final state = AppState();
+    await state.load();
+    await tester.pumpWidget(AqaryApp(state: state));
+    await tester.pumpAndSettle();
+
+    // Example step, clearly labeled, sample figures visible.
+    expect(find.text('مثال للتوضيح'), findsOneWidget);
+    expect(find.text('كده التطبيق بيشتغل'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+
+    await tester.tap(find.text('تخطي المثال'));
+    await tester.pumpAndSettle();
+
+    // Setup form.
+    expect(find.text('أهلًا بيك في عقاري'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'مكتب النور');
+    await tester.enterText(fields.at(1), 'التجمع الخامس');
+    await tester.tap(find.text('ابدأ'));
+    await tester.pumpAndSettle();
+
+    // Real app, empty: sample figures are gone, totals are zero.
+    expect(state.needsSetup, isFalse);
+    expect(state.clients, isEmpty);
+    expect(find.text('مكتب النور'), findsOneWidget);
+    expect(find.text('لسه بنبدأ من الصفر'), findsOneWidget);
+    expect(find.text('12'), findsNothing);
+    expect(find.text('245,000'), findsNothing);
+  });
+
+  testWidgets('setup validation blocks empty name and city', (tester) async {
+    final state = AppState();
+    await state.load();
+    await tester.pumpWidget(AqaryApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تخطي المثال'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ابدأ'));
+    await tester.pumpAndSettle();
+
+    expect(state.needsSetup, isTrue);
+    expect(find.text('اكتب اسم المكتب أو اسمك كوسيط الأول.'), findsOneWidget);
   });
 }

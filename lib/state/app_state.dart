@@ -3,10 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/seed.dart';
 import '../models/models.dart';
 
 class AppState extends ChangeNotifier {
+  /// Null until the first-run setup is completed.
+  BrokerProfile? profile;
   List<Client> clients = [];
   List<Property> properties = [];
   List<FollowTask> tasks = [];
@@ -16,16 +17,27 @@ class AppState extends ChangeNotifier {
 
   static const _key = 'aqary_data_v1';
 
+  /// True when the first-run setup screen should be shown.
+  bool get needsSetup => profile == null;
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null) {
-      clients = seedClients();
-      properties = seedProperties();
-      tasks = seedTasks();
-      deals = seedDeals();
+      // Fresh install: start from zero. No seed/demo data — the setup
+      // screen collects the broker profile, then everything is empty.
+      profile = null;
+      clients = [];
+      properties = [];
+      tasks = [];
+      deals = [];
     } else {
       final map = jsonDecode(raw) as Map<String, dynamic>;
+      // Data stored before profiles existed has no 'profile' key: keep
+      // every record, just show the setup screen once.
+      final profileJson = map['profile'] as Map<String, dynamic>?;
+      profile =
+          profileJson == null ? null : BrokerProfile.fromJson(profileJson);
       clients = (map['clients'] as List)
           .map((e) => Client.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -50,6 +62,7 @@ class AppState extends ChangeNotifier {
     await prefs.setString(
       _key,
       jsonEncode({
+        'profile': profile?.toJson(),
         'clients': clients.map((e) => e.toJson()).toList(),
         'properties': properties.map((e) => e.toJson()).toList(),
         'tasks': tasks.map((e) => e.toJson()).toList(),
@@ -62,6 +75,16 @@ class AppState extends ChangeNotifier {
   void _changed() {
     notifyListeners();
     _save();
+  }
+
+  /// Saves (or updates) the broker profile from setup/settings.
+  void saveProfile(BrokerProfile value) {
+    profile = BrokerProfile(
+      name: value.name.trim(),
+      city: value.city.trim(),
+      phone: value.phone.trim(),
+    );
+    _changed();
   }
 
   void toggleDark(bool value) {
@@ -92,9 +115,21 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  void deleteClient(String id) {
+  int dealCountForClient(String id) =>
+      deals.where((d) => d.clientId == id).length;
+
+  bool hasDealsForClient(String id) => dealCountForClient(id) > 0;
+
+  /// Deletes a client unless deals still reference it. Returns whether the
+  /// client was deleted, so orphan deals can never keep counting toward
+  /// total commission after their client disappears.
+  bool deleteClient(String id) {
+    if (hasDealsForClient(id)) return false;
+    final before = clients.length;
     clients.removeWhere((e) => e.id == id);
+    if (clients.length == before) return false;
     _changed();
+    return true;
   }
 
   void addProperty(Property p) {
@@ -118,9 +153,20 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  void deleteProperty(String id) {
+  int dealCountForProperty(String id) =>
+      deals.where((d) => d.propertyId == id).length;
+
+  bool hasDealsForProperty(String id) => dealCountForProperty(id) > 0;
+
+  /// Deletes a property unless deals still reference it. Returns whether
+  /// the property was deleted.
+  bool deleteProperty(String id) {
+    if (hasDealsForProperty(id)) return false;
+    final before = properties.length;
     properties.removeWhere((e) => e.id == id);
+    if (properties.length == before) return false;
     _changed();
+    return true;
   }
 
   void addTask(FollowTask t) {
@@ -157,6 +203,10 @@ class AppState extends ChangeNotifier {
             value: d.value,
             commissionRate: d.commissionRate,
             date: d.date));
+    // A recorded deal closes the loop: the property is sold and the
+    // client reaches the final pipeline stage, without manual edits.
+    propertyById(d.propertyId)?.status = 'مباع';
+    clientById(d.clientId)?.stage = 'تم الإغلاق';
     _changed();
   }
 

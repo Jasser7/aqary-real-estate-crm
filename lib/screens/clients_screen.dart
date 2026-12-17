@@ -65,9 +65,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: list.isEmpty
-                ? const EmptyState(
+                ? EmptyState(
                     icon: Icons.person_search,
-                    message: 'مفيش عملاء مطابقين للبحث')
+                    message: widget.state.clients.isEmpty
+                        ? 'لسه مفيش عملاء، ضيف أول عميل من زرار الإضافة تحت'
+                        : 'مفيش عملاء مطابقين للبحث')
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: list.length,
@@ -112,6 +114,7 @@ Future<void> showClientForm(
   final interest = TextEditingController(text: existing?.interest ?? '');
   var type = existing?.type ?? 'مشتري';
   var stage = existing?.stage ?? 'جديد';
+  String? error;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -172,9 +175,15 @@ Future<void> showClientForm(
                       controller: interest,
                       decoration: const InputDecoration(labelText: 'مهتم بـ')),
                   const SizedBox(height: 20),
+                  FormErrorText(message: error),
                   FilledButton(
                     onPressed: () {
-                      if (name.text.trim().isEmpty) return;
+                      final validationError = validateClientInput(
+                          name: name.text, phone: phone.text);
+                      if (validationError != null) {
+                        setSheetState(() => error = validationError);
+                        return;
+                      }
                       final client = Client(
                         id: existing?.id ?? '',
                         name: name.text.trim(),
@@ -196,6 +205,12 @@ Future<void> showClientForm(
                   if (existing != null)
                     TextButton.icon(
                       onPressed: () async {
+                        final dealCount = state.dealCountForClient(existing.id);
+                        if (dealCount > 0) {
+                          await showDeleteBlockedByDeals(
+                              ctx, existing.name, dealCount);
+                          return;
+                        }
                         if (await confirmDelete(ctx, existing.name)) {
                           state.deleteClient(existing.id);
                           if (ctx.mounted) Navigator.pop(ctx);

@@ -78,8 +78,11 @@ class _PropertiesScreenState extends State<PropertiesScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: list.isEmpty
-                ? const EmptyState(
-                    icon: Icons.search_off, message: 'مفيش عقارات مطابقة للبحث')
+                ? EmptyState(
+                    icon: Icons.search_off,
+                    message: widget.state.properties.isEmpty
+                        ? 'لسه مفيش عقارات، ضيف أول عقار من زرار الإضافة تحت'
+                        : 'مفيش عقارات مطابقة للبحث')
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: list.length,
@@ -125,6 +128,7 @@ Future<void> showPropertyForm(
   final rooms = TextEditingController(text: existing?.rooms.toString() ?? '0');
   var type = existing?.type ?? 'شقة';
   var status = existing?.status ?? 'متاح';
+  String? error;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -200,15 +204,26 @@ Future<void> showPropertyForm(
                       decoration:
                           const InputDecoration(labelText: 'السعر (جنيه)')),
                   const SizedBox(height: 20),
+                  FormErrorText(message: error),
                   FilledButton(
                     onPressed: () {
-                      if (title.text.trim().isEmpty) return;
+                      final parsedArea = double.tryParse(area.text.trim()) ?? 0;
+                      final parsedPrice =
+                          double.tryParse(price.text.trim()) ?? 0;
+                      final validationError = validatePropertyInput(
+                          title: title.text,
+                          area: parsedArea,
+                          price: parsedPrice);
+                      if (validationError != null) {
+                        setSheetState(() => error = validationError);
+                        return;
+                      }
                       final property = Property(
                         id: existing?.id ?? '',
                         title: title.text.trim(),
                         type: type,
-                        area: double.tryParse(area.text.trim()) ?? 0,
-                        price: double.tryParse(price.text.trim()) ?? 0,
+                        area: parsedArea,
+                        price: parsedPrice,
                         location: location.text.trim(),
                         status: status,
                         rooms: int.tryParse(rooms.text.trim()) ?? 0,
@@ -225,6 +240,13 @@ Future<void> showPropertyForm(
                   if (existing != null)
                     TextButton.icon(
                       onPressed: () async {
+                        final dealCount =
+                            state.dealCountForProperty(existing.id);
+                        if (dealCount > 0) {
+                          await showDeleteBlockedByDeals(
+                              ctx, existing.title, dealCount);
+                          return;
+                        }
                         if (await confirmDelete(ctx, existing.title)) {
                           state.deleteProperty(existing.id);
                           if (ctx.mounted) Navigator.pop(ctx);
