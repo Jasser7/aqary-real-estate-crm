@@ -46,6 +46,14 @@ class DashboardScreen extends StatelessWidget {
                 icon: Icons.account_balance_wallet,
                 label: 'ميزانيات المشترين النشطين (جنيه)',
                 value: formatMoney(state.buyerBudgets)),
+            StatCard(
+                icon: Icons.monetization_on,
+                label: 'إجمالي العمولات (جنيه)',
+                value: formatMoney(state.totalCommission)),
+            StatCard(
+                icon: Icons.receipt_long,
+                label: 'عدد الصفقات',
+                value: '${state.deals.length}'),
           ],
         ),
         const SizedBox(height: 20),
@@ -132,7 +140,7 @@ class DashboardScreen extends StatelessWidget {
                     ? Icons.visibility
                     : Icons.phone_in_talk),
                 title: Text(t.title),
-                subtitle: Text('${t.kind} — ${t.clientName}'),
+                subtitle: Text('${t.kind} — ${state.taskClientName(t)}'),
               ),
             ),
       ],

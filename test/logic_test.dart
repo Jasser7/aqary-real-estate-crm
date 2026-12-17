@@ -68,4 +68,65 @@ void main() {
   test('money formatting groups thousands', () {
     expect(formatMoney(4950000), '4,950,000');
   });
+
+  test('legacy task JSON with only clientName still loads', () {
+    final task = FollowTask.fromJson({
+      'id': 't9',
+      'title': 'متابعة قديمة',
+      'clientName': 'سارة عبد الرحمن',
+      'kind': 'متابعة',
+      'due': '2026-01-09T12:00:00.000',
+      'done': false,
+    });
+    expect(task.clientName, 'سارة عبد الرحمن');
+    expect(task.clientId, isNull);
+    expect(task.propertyId, isNull);
+  });
+
+  test('task JSON round-trip keeps client and property ids', () {
+    final task = FollowTask(
+      id: 't10',
+      title: 'معاينة شقة التجمع الخامس',
+      clientId: 'c1',
+      propertyId: 'p1',
+      clientName: 'أحمد محمود الشاذلي',
+      kind: 'معاينة',
+      due: DateTime(2026, 1, 10, 12),
+    );
+    final restored = FollowTask.fromJson(task.toJson());
+    expect(restored.clientId, 'c1');
+    expect(restored.propertyId, 'p1');
+    expect(restored.clientName, 'أحمد محمود الشاذلي');
+    expect(restored.due, task.due);
+  });
+
+  test('deal commission is value times rate percent', () {
+    final deal = Deal(
+      id: 'd1',
+      clientId: 'c5',
+      propertyId: 'p6',
+      value: 5600000,
+      commissionRate: 2.5,
+      date: DateTime(2026, 1, 5),
+    );
+    expect(deal.commissionAmount, 140000);
+  });
+
+  test('deal JSON round-trip keeps every field', () {
+    final deal = Deal(
+      id: 'd2',
+      clientId: 'c3',
+      propertyId: 'p2',
+      value: 18000000,
+      commissionRate: 2,
+      date: DateTime(2026, 1, 12, 12),
+    );
+    final restored = Deal.fromJson(deal.toJson());
+    expect(restored.clientId, deal.clientId);
+    expect(restored.propertyId, deal.propertyId);
+    expect(restored.value, deal.value);
+    expect(restored.commissionRate, deal.commissionRate);
+    expect(restored.date, deal.date);
+    expect(restored.commissionAmount, 360000);
+  });
 }

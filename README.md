@@ -2,14 +2,18 @@
 
 # عقاري — Aqary Real Estate CRM
 
-An Arabic-first (RTL) real-estate CRM for brokers in Egypt: manage buyer/seller clients and their pipeline stage, track properties with price-per-meter, schedule follow-ups and viewings, and see pipeline stats at a glance — all offline with local persistence.
+> **▶️ جرّب التطبيق مباشرة في المتصفح:** https://jasser7.github.io/aqary-real-estate-crm/
+
+
+An Arabic-first (RTL) real-estate CRM for brokers in Egypt: manage buyer/seller clients and their pipeline stage, track properties with price-per-meter, schedule follow-ups and viewings linked to clients and properties, record closed deals with commission tracking, and see pipeline stats at a glance — all offline with local persistence.
 
 ## ✨ المميزات
 
 - **إدارة عملاء كاملة**: مشتري/بائع، رقم موبايل، ميزانية بالجنيه، اهتمام، ومرحلة في خط المبيعات (جديد ← تواصل ← معاينة ← تفاوض ← تم الإغلاق) — إضافة وتعديل وحذف.
 - **إدارة عقارات**: شقة/فيلا/أرض/محل/دوبلكس، مساحة وسعر وموقع وحالة (متاح/محجوز/مباع)، مع حساب **سعر المتر** تلقائيًا.
-- **متابعات ومعاينات** بتواريخ استحقاق، وتنبيه بصري للمتأخر منها.
-- **لوحة إحصائيات**: العملاء حسب المرحلة، العقارات حسب الحالة، قيمة العقارات المتاحة، وميزانيات المشترين النشطين.
+- **متابعات ومعاينات** بتواريخ استحقاق، وتنبيه بصري للمتأخر منها، ومرتبطة بالعميل والعقار بالـ id — تعديل اسم العميل بيظهر في مهامه على طول من غير ما الرابط يتكسر.
+- **صفقات وعمولات**: تسجيل الصفقة بقيمتها ونسبة العمولة، مع حساب مبلغ العمولة تلقائيًا وربطها بالعميل والعقار بالـ id.
+- **لوحة إحصائيات**: العملاء حسب المرحلة، العقارات حسب الحالة، قيمة العقارات المتاحة، ميزانيات المشترين النشطين، وإجمالي العمولات وعدد الصفقات.
 - **بحث وفلترة** في العملاء والعقارات بالاسم والمنطقة والنوع والمرحلة.
 - **بيانات تجريبية مصرية** جاهزة (التجمع الخامس، الشيخ زايد، مدينة نصر...) عشان تجرب التطبيق على طول.
 - **واجهة عربية كاملة RTL** بتصميم Material 3، مع **وضع ليلي** بيتحفظ على الجهاز.
@@ -51,10 +55,10 @@ flutter test
 ```
 lib/
   main.dart
-  models/models.dart      # Client, Property, FollowTask + stats helpers
+  models/models.dart      # Client, Property, FollowTask, Deal + stats helpers
   data/seed.dart          # Egyptian seed data
   state/app_state.dart    # ChangeNotifier + shared_preferences JSON
-  screens/                # dashboard, clients, properties, tasks
+  screens/                # dashboard, clients, properties, tasks, deals
   widgets/common.dart
   theme/app_theme.dart    # navy / gold
 test/logic_test.dart

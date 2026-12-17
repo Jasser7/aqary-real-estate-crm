@@ -115,26 +115,61 @@ List<FollowTask> seedTasks() {
     FollowTask(
         id: 't1',
         title: 'معاينة شقة التجمع الخامس',
+        clientId: 'c1',
+        propertyId: 'p1',
         clientName: 'أحمد محمود الشاذلي',
         kind: 'معاينة',
         due: inDays(0)),
     FollowTask(
         id: 't2',
         title: 'مكالمة متابعة بخصوص الميزانية',
+        clientId: 'c2',
         clientName: 'سارة عبد الرحمن',
         kind: 'متابعة',
         due: inDays(1)),
     FollowTask(
         id: 't3',
         title: 'إرسال صور فيلا الشيخ زايد',
+        clientId: 'c3',
+        propertyId: 'p2',
         clientName: 'الحاج محمد السيد',
         kind: 'متابعة',
         due: inDays(-1)),
     FollowTask(
         id: 't4',
         title: 'معاينة أرض مدينة بدر',
+        clientId: 'c6',
+        propertyId: 'p4',
         clientName: 'يوسف طارق عادل',
         kind: 'معاينة',
         due: inDays(3)),
+  ];
+}
+
+List<Deal> seedDeals() {
+  final now = DateTime.now();
+  DateTime inDays(int d) => DateTime(now.year, now.month, now.day + d, 12);
+  return [
+    Deal(
+        id: 'd1',
+        clientId: 'c5', // منى خالد إبراهيم — تم الإغلاق
+        propertyId: 'p6', // محل تجاري ٨٠م — مباع
+        value: 5600000,
+        commissionRate: 2.5,
+        date: inDays(-12)),
+    Deal(
+        id: 'd2',
+        clientId: 'c3', // الحاج محمد السيد
+        propertyId: 'p2', // فيلا مستقلة بحمام سباحة
+        value: 18000000,
+        commissionRate: 2,
+        date: inDays(-5)),
+    Deal(
+        id: 'd3',
+        clientId: 'c6', // يوسف طارق عادل
+        propertyId: 'p4', // قطعة أرض ٥٠٠م
+        value: 2900000,
+        commissionRate: 2.5,
+        date: inDays(-2)),
   ];
 }

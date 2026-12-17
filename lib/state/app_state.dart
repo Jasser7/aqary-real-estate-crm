@@ -10,6 +10,7 @@ class AppState extends ChangeNotifier {
   List<Client> clients = [];
   List<Property> properties = [];
   List<FollowTask> tasks = [];
+  List<Deal> deals = [];
   bool darkMode = false;
   bool loaded = false;
 
@@ -22,6 +23,7 @@ class AppState extends ChangeNotifier {
       clients = seedClients();
       properties = seedProperties();
       tasks = seedTasks();
+      deals = seedDeals();
     } else {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       clients = (map['clients'] as List)
@@ -32,6 +34,10 @@ class AppState extends ChangeNotifier {
           .toList();
       tasks = (map['tasks'] as List)
           .map((e) => FollowTask.fromJson(e as Map<String, dynamic>))
+          .toList();
+      // Data stored before deals existed has no 'deals' key.
+      deals = ((map['deals'] as List?) ?? [])
+          .map((e) => Deal.fromJson(e as Map<String, dynamic>))
           .toList();
       darkMode = map['darkMode'] as bool? ?? false;
     }
@@ -47,6 +53,7 @@ class AppState extends ChangeNotifier {
         'clients': clients.map((e) => e.toJson()).toList(),
         'properties': properties.map((e) => e.toJson()).toList(),
         'tasks': tasks.map((e) => e.toJson()).toList(),
+        'deals': deals.map((e) => e.toJson()).toList(),
         'darkMode': darkMode,
       }),
     );
@@ -122,6 +129,8 @@ class AppState extends ChangeNotifier {
         FollowTask(
             id: _newId(),
             title: t.title,
+            clientId: t.clientId,
+            propertyId: t.propertyId,
             clientName: t.clientName,
             kind: t.kind,
             due: t.due));
@@ -138,6 +147,48 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void addDeal(Deal d) {
+    deals.insert(
+        0,
+        Deal(
+            id: _newId(),
+            clientId: d.clientId,
+            propertyId: d.propertyId,
+            value: d.value,
+            commissionRate: d.commissionRate,
+            date: d.date));
+    _changed();
+  }
+
+  void deleteDeal(String id) {
+    deals.removeWhere((e) => e.id == id);
+    _changed();
+  }
+
+  // ---- Id lookups / display names ----
+  Client? clientById(String? id) {
+    if (id == null) return null;
+    for (final c in clients) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Property? propertyById(String? id) {
+    if (id == null) return null;
+    for (final p in properties) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Live client name for a task; falls back to the legacy stored name when
+  /// the task has no client id or the client was deleted.
+  String taskClientName(FollowTask t) =>
+      clientById(t.clientId)?.name ?? t.clientName;
+
+  String? taskPropertyTitle(FollowTask t) => propertyById(t.propertyId)?.title;
+
   // ---- Computed pipeline stats ----
   Map<String, int> get leadsByStage =>
       countBy(clients, clientStages, (c) => c.stage);
@@ -152,6 +203,9 @@ class AppState extends ChangeNotifier {
   double get buyerBudgets => clients
       .where((c) => c.type == 'مشتري' && c.stage != 'تم الإغلاق')
       .fold(0.0, (sum, c) => sum + c.budget);
+
+  double get totalCommission =>
+      deals.fold(0.0, (sum, d) => sum + d.commissionAmount);
 
   List<FollowTask> get overdueTasks =>
       tasks.where((t) => t.isOverdue(DateTime.now())).toList();

@@ -89,3 +89,30 @@ Widget labeledDropdown({
     },
   );
 }
+
+/// Dropdown over entities: the value is the entity id, the label is its
+/// display name, so renaming the entity never breaks the link. An
+/// empty-string value means "none" and is only offered when [noneLabel]
+/// is given.
+Widget idDropdown({
+  required String label,
+  required String value,
+  required List<({String id, String label})> options,
+  required ValueChanged<String> onChanged,
+  String? noneLabel,
+}) {
+  return DropdownButtonFormField<String>(
+    value: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      if (noneLabel != null)
+        DropdownMenuItem(value: '', child: Text(noneLabel)),
+      for (final o in options)
+        DropdownMenuItem(value: o.id, child: Text(o.label)),
+    ],
+    onChanged: (v) {
+      if (v != null) onChanged(v);
+    },
+  );
+}

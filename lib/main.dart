@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/clients_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/deals_screen.dart';
 import 'screens/properties_screen.dart';
 import 'screens/tasks_screen.dart';
 import 'state/app_state.dart';
@@ -54,7 +55,13 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
-  static const titles = ['عقاري', 'العملاء', 'العقارات', 'المتابعات'];
+  static const titles = [
+    'عقاري',
+    'العملاء',
+    'العقارات',
+    'المتابعات',
+    'الصفقات'
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +71,7 @@ class _HomeShellState extends State<HomeShell> {
       ClientsScreen(state: state),
       PropertiesScreen(state: state),
       TasksScreen(state: state),
+      DealsScreen(state: state),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -100,6 +108,10 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.event_note_outlined),
               selectedIcon: Icon(Icons.event_note),
               label: 'المتابعات'),
+          NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'الصفقات'),
         ],
       ),
     );
