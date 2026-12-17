@@ -1,0 +1,48 @@
+name: Deploy web demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate web icons if missing
+        run: |
+          python3 - <<'EOF'
+          import struct, zlib, os
+          def png(path, size, rgb):
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              raw = b''.join(b'\x00' + bytes(rgb) * size for _ in range(size))
+              def chunk(t, data):
+                  c = struct.pack('>I', len(data)) + t + data
+                  return c + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
+              data = (b'\x89PNG\r\n\x1a\n'
+                      + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0))
+                      + chunk(b'IDAT', zlib.compress(raw))
+                      + chunk(b'IEND', b''))
+              open(path, 'wb').write(data)
+          rgb = (15,42,67)
+          for name, size in [('web/favicon.png', 32), ('web/icons/Icon-192.png', 192),
+                             ('web/icons/Icon-512.png', 512),
+                             ('web/icons/Icon-maskable-192.png', 192),
+                             ('web/icons/Icon-maskable-512.png', 512)]:
+              if not os.path.exists(name):
+                  png(name, size, rgb)
+          EOF
+      - run: flutter pub get
+      - run: flutter build web --release --base-href /aqary-real-estate-crm/
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build/web
