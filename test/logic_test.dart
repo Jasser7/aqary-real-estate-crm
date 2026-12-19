@@ -463,6 +463,20 @@ void main() {
     expect(canAddPropertyPhoto(maxPropertyPhotos + 1), isFalse);
   });
 
+  test('photo total base64 size limit accepts under, rejects over', () {
+    final existing = ['a' * 1000000, 'b' * 1000000];
+    // Under the limit: 2,000,000 + 1,000,000 <= 3,500,000.
+    expect(photoFitsStorageLimit(existing, 'c' * 1000000), isTrue);
+    // Exactly at the limit still fits.
+    expect(photoFitsStorageLimit(existing, 'c' * 1500000), isTrue);
+    // Over the limit: 2,000,000 + 1,500,001 > 3,500,000.
+    expect(photoFitsStorageLimit(existing, 'c' * 1500001), isFalse);
+    // A single oversized photo is rejected even with none existing.
+    expect(
+        photoFitsStorageLimit(const [], 'c' * (maxTotalPhotoBase64Bytes + 1)),
+        isFalse);
+  });
+
   testWidgets('property card shows photo thumbnail and opens viewer',
       (tester) async {
     tester.view.physicalSize = const Size(360, 640);

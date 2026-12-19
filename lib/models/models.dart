@@ -109,6 +109,22 @@ const maxPropertyPhotos = 6;
 /// has [currentCount] photos.
 bool canAddPropertyPhoto(int currentCount) => currentCount < maxPropertyPhotos;
 
+/// Maximum total base64 length of one property's photos. Photos live as
+/// base64 inside the JSON on shared_preferences (localStorage on web,
+/// ~5 MB), so this leaves headroom under that for the rest of the data.
+const maxTotalPhotoBase64Bytes = 3500000;
+
+/// Whether adding [newPhotoBase64] to [existingPhotos] stays within
+/// [maxTotalPhotoBase64Bytes] total base64 length.
+bool photoFitsStorageLimit(List<String> existingPhotos, String newPhotoBase64) {
+  var total = newPhotoBase64.length;
+  for (final photo in existingPhotos) {
+    total += photo.length;
+    if (total > maxTotalPhotoBase64Bytes) return false;
+  }
+  return total <= maxTotalPhotoBase64Bytes;
+}
+
 class FollowTask {
   final String id;
   String title;

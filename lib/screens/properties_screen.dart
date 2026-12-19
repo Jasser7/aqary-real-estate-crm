@@ -233,7 +233,14 @@ Future<void> showPropertyForm(
                         if (picked == null) return; // User cancelled.
                         final bytes = await picked.readAsBytes();
                         if (!ctx.mounted) return;
-                        setSheetState(() => photos.add(base64Encode(bytes)));
+                        final encoded = base64Encode(bytes);
+                        if (!photoFitsStorageLimit(photos, encoded)) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                              content: Text(
+                                  'حجم الصور كبير على التخزين — احذف صورة أو اختر صورة أصغر.')));
+                          return;
+                        }
+                        setSheetState(() => photos.add(encoded));
                       } catch (_) {
                         if (!ctx.mounted) return;
                         ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
