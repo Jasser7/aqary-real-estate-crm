@@ -46,9 +46,24 @@
   <meta property="og:url" content="https://jasser7.github.io/aqary-real-estate-crm/">
   <meta property="og:title" content="عقاري — إدارة عملاء وعقارات للمكتب العقاري">
   <meta property="og:description" content="عقاري — تطبيق عربي لإدارة عملاء وعقارات ومتابعات ومعاينات وصفقات بعمولة، مع لوحة إحصاءات، وكل البيانات على جهازك من غير حساب.">
-  <meta property="og:image" content="https://jasser7.github.io/portfolio/assets/shots/shot-aqary-d.webp">
+  <meta property="og:image" content="https://jasser7.github.io/aqary-real-estate-crm/og-aqary.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="واجهة عقاري — إدارة عملاء وعقارات">
+  <meta property="og:site_name" content="عقاري">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:locale:alternate" content="en_US">
+  <link rel="canonical" href="https://jasser7.github.io/aqary-real-estate-crm/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.json">
+  <style>
+    #static-intro { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
+      background: #FFFFFF; color: #14213D; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #static-intro h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.5; }
+    #static-intro p { margin: 0; max-width: 34em; font-size: 14px; line-height: 1.8; color: #4A5568; }
+  </style>
 </head>
 <body>
   <!--
@@ -59,6 +74,17 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+    <div id="static-intro" dir="rtl" lang="ar">
+    <h1>عقاري — إدارة عملاء وعقارات للمكتب العقاري</h1>
+    <p>عقاري تطبيق عربي لمكتب العقاري: عملاء، عقارات، متابعات، معاينات، وصفقات بعمولة، مع لوحة إحصاءات. كل البيانات على جهازك من غير حساب.</p>
+  </div>
+  <script>
+    (function () {
+      function drop() { var el = document.getElementById('static-intro'); if (el) el.remove(); }
+      window.addEventListener('flutter-first-frame', drop);
+      setTimeout(drop, 10000);
+    })();
+  </script>
+<script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
