@@ -62,3 +62,16 @@ lib/
   theme/app_theme.dart    # navy / gold
 test/logic_test.dart
 ```
+
+## ملاحظة عن بناء الويب / Web build note
+
+`web/index.html` و`web/manifest.json` هما **المصدر** اللي بيستخدمه `flutter build web`، واللي على `gh-pages` هو **ناتج البناء**.
+أي تعديل يدوي في `web/` (عنوان، og tags، مَنيفست، صورة `web/og.jpg`) لازم يتبعه:
+
+```bash
+flutter build web --release --base-href /aqary-real-estate-crm/
+```
+
+ونشر الناتج على `gh-pages` — وإلا التعديل مش هيظهر على الموقع، أو يتمسح في أول بناء.
+
+`web/index.html` and `web/manifest.json` are the **source**; `gh-pages` holds the **build output**. Any manual edit under `web/` must be followed by a rebuild and redeploy, or it will not reach the live site and will be lost on the next build.
