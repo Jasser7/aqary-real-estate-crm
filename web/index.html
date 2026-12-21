@@ -63,6 +63,10 @@
       background: #FFFFFF; color: #14213D; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
     #static-intro h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.5; }
     #static-intro p { margin: 0; max-width: 34em; font-size: 14px; line-height: 1.8; color: #4A5568; }
+    #static-intro .ldr { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #E7E3D5;
+      border-top-color: #C9A227; animation: si-spin .8s linear infinite; margin-top: 4px; }
+    #static-intro .ldr-note { font-size: 13px; color: #4A5568; }
+    @keyframes si-spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -77,6 +81,8 @@
     <div id="static-intro" dir="rtl" lang="ar">
     <h1>عقاري — إدارة عملاء وعقارات للمكتب العقاري</h1>
     <p>عقاري تطبيق عربي لمكتب العقاري: عملاء، عقارات، متابعات، معاينات، وصفقات بعمولة، مع لوحة إحصاءات. كل البيانات على جهازك من غير حساب.</p>
+    <div class="ldr"></div>
+    <span class="ldr-note">جاري التحميل…</span>
   </div>
   <script>
     (function () {
